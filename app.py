@@ -1,7 +1,7 @@
 
 import streamlit as st
 
-from Storage.database import load_tasks, save_tasks
+
 from agent.task_manager import (
     mark_completed,
     get_pending_tasks,
@@ -17,9 +17,9 @@ st.set_page_config(
 st.title("📚 StudyMate")
 st.caption("Your Personal AI Study Assistant")
 
-# Load tasks
+# Temporary, separate tasks for each visitor
 if "tasks" not in st.session_state:
-    st.session_state.tasks = load_tasks()
+    st.session_state.tasks = []
 
 tasks = st.session_state.tasks
 
@@ -53,6 +53,23 @@ if page == "Dashboard":
     st.write(f"{progress * 100:.1f}% completed")
 
     st.divider()
+
+    from agent.agent_brain import choose_next_task, explain_decision
+
+    st.subheader("🧠 StudyMate's Recommendation")
+
+    next_task = choose_next_task(tasks)
+
+    if next_task:
+        st.write(
+            f"**Recommended task:** {next_task['subject']} — "
+            f"{next_task['topic']}"
+        )
+
+        st.info(explain_decision(next_task))
+
+    else:
+        st.success("No pending tasks. You're all caught up!")
 
     st.subheader("📌 Pending Tasks")
 
@@ -97,7 +114,7 @@ elif page == "Task Manager":
                 }
 
                 tasks.append(new_task)
-                save_tasks(tasks)
+            
                 st.success("Task added!")
                 st.rerun()
             else:
@@ -118,7 +135,7 @@ elif page == "Task Manager":
             if not task["completed"]:
                 if st.button("Complete", key=f"complete_{i}"):
                     mark_completed(tasks, i + 1)
-                    save_tasks(tasks)
+                    
                     st.rerun()
 
 elif page == "Study Planner":
@@ -158,26 +175,28 @@ elif page == "Study Planner":
 
 
 elif page == "AI Assistant":
-    from agent.llm_brain import (
-        chat_with_llama,
-        clear_memory,
-        view_memory
-    )
+
+    from agent.ai_provider import generate_reply
 
     st.header("🤖 StudyMate AI Assistant")
-    st.caption("Powered by your local Llama model")
+    st.caption("Your personal AI-powered study companion")
 
-    # Display conversation
-    history = st.session_state.get("chat_display", [])
+    # Separate conversation for every visitor
+    if "chat_display" not in st.session_state:
+        st.session_state.chat_display = []
 
+    history = st.session_state.chat_display
+
+    # Display previous messages
     for message in history:
         with st.chat_message(message["role"]):
             st.write(message["content"])
 
-    # Chat input
+    # Accept new message
     user_message = st.chat_input("Ask StudyMate something...")
 
     if user_message:
+
         history.append({
             "role": "user",
             "content": user_message
@@ -187,8 +206,11 @@ elif page == "AI Assistant":
             st.write(user_message)
 
         with st.chat_message("assistant"):
+
             with st.spinner("StudyMate is thinking..."):
-                response = chat_with_llama(user_message)
+
+                response = generate_reply(history)
+
                 st.write(response)
 
         history.append({
@@ -196,19 +218,11 @@ elif page == "AI Assistant":
             "content": response
         })
 
-        st.session_state.chat_display = history
-
     st.divider()
 
-    col1, col2 = st.columns(2)
+    if st.button("Clear Conversation"):
+        st.session_state.chat_display = []
+        st.success("Conversation cleared!")
+        st.rerun()
 
-    with col1:
-        if st.button("View Memory"):
-            st.write("Your conversation memory is stored in JSON.")
 
-    with col2:
-        if st.button("Clear Memory"):
-            clear_memory()
-            st.session_state.chat_display = []
-            st.success("Conversation memory cleared!")
-            st.rerun()
