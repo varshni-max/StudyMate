@@ -1,5 +1,6 @@
 
 import streamlit as st
+from agent.ai_provider import generate_reply
 
 
 from agent.task_manager import (
@@ -71,25 +72,29 @@ if page == "Dashboard":
     else:
         st.success("No pending tasks. You're all caught up!")
 
-    st.subheader("📌 Pending Tasks")
+    
+    st.subheader("Your Tasks")
 
-    if pending:
-        for task in pending:
-            st.write(
-                f"📖 **{task['subject']}** — {task['topic']}"
-            )
-    else:
-        st.success("All tasks completed!")
-        
-    st.subheader("✅ Completed Tasks")
+    for i, task in enumerate(tasks):
 
-    if completed:
-        for task in completed:
+        col1, col2, col3 = st.columns([4, 1, 1])
+
+        with col1:
+            status = "✅" if task["completed"] else "⏳"
             st.write(
-                f"**{task['subject']}** — {task['topic']}"
+                f"{status} **{task['subject']}** — {task['topic']}"
             )
-    else:
-        st.info("No completed tasks yet.")
+
+        with col2:
+            if not task["completed"]:
+                if st.button("Complete", key=f"complete_{i}"):
+                    mark_completed(tasks, i + 1)
+                    st.rerun()
+
+        with col3:
+            if st.button("Delete", key=f"delete_{i}"):
+                tasks.pop(i)
+                st.rerun()
 
 
 elif page == "Task Manager":
@@ -114,30 +119,34 @@ elif page == "Task Manager":
                 }
 
                 tasks.append(new_task)
-            
                 st.success("Task added!")
                 st.rerun()
             else:
                 st.warning("Enter both subject and topic.")
 
+    # IMPORTANT: Task display is OUTSIDE the form
     st.subheader("Your Tasks")
 
     for i, task in enumerate(tasks):
-        col1, col2 = st.columns([4, 1])
+        col1, col2 = st.columns([4, 2])
 
         with col1:
             status = "✅" if task["completed"] else "⏳"
-            st.write(
-                f"{status} **{task['subject']}** — {task['topic']}"
-            )
+            st.write(f"{status} **{task['subject']}** — {task['topic']}")
 
         with col2:
-            if not task["completed"]:
-                if st.button("Complete", key=f"complete_{i}"):
-                    mark_completed(tasks, i + 1)
-                    
-                    st.rerun()
+            button_col1, button_col2 = st.columns(2)
 
+            with button_col1:
+                if not task["completed"]:
+                    if st.button("Complete", key=f"complete_{i}"):
+                        mark_completed(tasks, i + 1)
+                        st.rerun()
+
+            with button_col2:
+                if st.button("Delete", key=f"delete_{i}"):
+                    tasks.pop(i)
+                    st.rerun()
 elif page == "Study Planner":
     from agent.study_planner import create_study_plan
 
