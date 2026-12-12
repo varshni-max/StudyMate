@@ -25,9 +25,10 @@ def generate_reply(messages):
         endpoint,
         data=json.dumps(payload).encode("utf-8"),
         headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}"
-        },
+    "Content-Type": "application/json",
+    "Authorization": f"Bearer {api_key}",
+    "User-Agent": "StudyMate/1.0"
+},
         method="POST"
     )
 
@@ -37,14 +38,16 @@ def generate_reply(messages):
 
         return result["choices"][0]["message"]["content"]
 
-    
     except urllib.error.HTTPError as error:
-        error_body = error.read().decode(
-            "utf-8", errors="replace"
-        )
+        try:
+            error_data = json.loads(error.read().decode("utf-8"))
+            message = error_data.get("error", {}).get(
+                "message", "No additional details."
+            )
+        except Exception:
+            message = "Could not read error details."
 
-        return f"HTTP {error.code}: {error_body[:1000]}"
-
+        return f"HTTP {error.code}: {message}"
 
     except (urllib.error.URLError, TimeoutError):
         return "Could not connect to the AI service."
