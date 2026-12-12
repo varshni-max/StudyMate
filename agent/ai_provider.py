@@ -1,7 +1,6 @@
 
-import json
-import urllib.request
-import urllib.error
+
+import httpx
 import streamlit as st
 
 
@@ -15,43 +14,40 @@ def generate_reply(messages):
     except (KeyError, FileNotFoundError):
         return "AI service is not configured yet."
 
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+        "User-Agent": "StudyMate/1.0"
+    }
+
     payload = {
         "model": model,
         "messages": messages,
         "stream": False
     }
 
-    request = urllib.request.Request(
-        endpoint,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-    "Content-Type": "application/json",
-    "Authorization": f"Bearer {api_key}",
-    "User-Agent": "StudyMate/1.0"
-},
-        method="POST"
-    )
-
     try:
-        with urllib.request.urlopen(request, timeout=45) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        response = httpx.post(
+            endpoint,
+            headers=headers,
+            json=payload,
+            timeout=45
+        )
+
+        response.raise_for_status()
+
+        result = response.json()
 
         return result["choices"][0]["message"]["content"]
 
-    except urllib.error.HTTPError as error:
-        try:
-            error_data = json.loads(error.read().decode("utf-8"))
-            message = error_data.get("error", {}).get(
-                "message", "No additional details."
-            )
-        except Exception:
-            message = "Could not read error details."
+    except httpx.HTTPStatusError as error:
+        return (
+            f"HTTP {error.response.status_code}: "
+            f"{error.response.text[:1000]}"
+        )
 
-        return f"HTTP {error.code}: {message}"
+    except httpx.RequestError as error:
+        return f"Connection error: {str(error)[:500]}"
 
-    except (urllib.error.URLError, TimeoutError):
-        return "Could not connect to the AI service."
-
-    except (KeyError, IndexError, json.JSONDecodeError):
-        return "The AI service returned an unexpected response."
-
+    except (KeyError, IndexError, ValueError):
+        return "Unexpected response from AI service."
