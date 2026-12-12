@@ -37,16 +37,14 @@ def generate_reply(messages):
 
         return result["choices"][0]["message"]["content"]
 
+    
     except urllib.error.HTTPError as error:
-        try:
-            error_data = json.loads(error.read().decode("utf-8"))
-            message = error_data.get("error", {}).get(
-                "message", "No additional details."
-            )
-        except Exception:
-            message = "Could not read error details."
+        error_body = error.read().decode(
+            "utf-8", errors="replace"
+        )
 
-        return f"HTTP {error.code}: {message}"
+        return f"HTTP {error.code}: {error_body[:1000]}"
+
 
     except (urllib.error.URLError, TimeoutError):
         return "Could not connect to the AI service."
